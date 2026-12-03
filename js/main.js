@@ -36,7 +36,6 @@ let sky, terrain, track, tracks, environment, playerHorse, controls, particles, 
 let raceTime = 0;
 let totalLaps = 3;
 let raceMode = 'circuit';
-let pauseKeyHeld = false;
 let speedFx = 0;
 let countdownBlend = 0;
 
@@ -231,12 +230,10 @@ function updateRace(dt) {
   raceTime += dt;
   controls.update();
 
-  if (controls.isPausePressed() && !pauseKeyHeld) {
-    pauseKeyHeld = true;
+  if (controls.consumePause()) {
     pauseGame();
     return;
   }
-  if (!controls.isPausePressed()) pauseKeyHeld = false;
 
   playerHorse.update(dt, controls.input, terrain, track);
   if (raceMode === 'endless' || raceMode === 'linear') {
@@ -273,7 +270,7 @@ function updateRace(dt) {
   audio.update(dt);
 
   if (raceMode !== 'endless' && playerHorse.lap >= totalLaps) {
-    finishRace(allHorses, positions);
+    finishRace(allHorses);
   }
 }
 
@@ -402,6 +399,24 @@ function calculatePositions(allHorses) {
   });
 }
 
+function calculateResultsOrder(allHorses) {
+  return [...allHorses].sort((a, b) => {
+    if (a.finished !== b.finished) return a.finished ? -1 : 1;
+    if (a.finished) {
+      const timeA = Number.isFinite(a.totalRaceTime) ? a.totalRaceTime : Infinity;
+      const timeB = Number.isFinite(b.totalRaceTime) ? b.totalRaceTime : Infinity;
+      if (timeA !== timeB) return timeA - timeB;
+    }
+
+    const lapA = a.lap || 0;
+    const lapB = b.lap || 0;
+    if (lapA !== lapB) return lapB - lapA;
+    const progressA = a.trackProgress !== undefined ? a.trackProgress : (a.progress || 0);
+    const progressB = b.trackProgress !== undefined ? b.trackProgress : (b.progress || 0);
+    return progressB - progressA;
+  });
+}
+
 function pauseGame() {
   state = STATE.PAUSED;
   controls.disable();
@@ -441,7 +456,7 @@ function returnToMainMenu() {
   showTitle();
 }
 
-function finishRace(allHorses, positions) {
+function finishRace(allHorses) {
   state = STATE.FINISHED;
   controls.disable();
   hud.hide();
@@ -454,7 +469,7 @@ function finishRace(allHorses, positions) {
       return;
     }
 
-    const results = calculatePositions(allHorses).map(horse => {
+    const results = calculateResultsOrder(allHorses).map(horse => {
       let hexColor = horse.coatColor !== undefined
         ? new THREE.Color(horse.coatColor).getHexString()
         : '888888';

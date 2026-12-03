@@ -29,7 +29,7 @@ export class Controls {
 
     // Pause tracking
     this.pauseTriggered = false;
-    this.pauseHandled = false;
+    this.gamepadPauseDown = false;
 
     this.init();
   }
@@ -40,6 +40,7 @@ export class Controls {
   init() {
     // Keyboard events
     window.addEventListener('keydown', (e) => {
+      const wasDown = this.keys[e.code];
       this.keys[e.code] = true;
 
       // Prevent page scrolling on gameplay keys
@@ -49,16 +50,13 @@ export class Controls {
         }
       }
 
-      if (e.code === 'Escape' || e.code === 'KeyP') {
+      if (this.enabled && !wasDown && (e.code === 'Escape' || e.code === 'KeyP')) {
         this.pauseTriggered = true;
       }
     });
 
     window.addEventListener('keyup', (e) => {
       this.keys[e.code] = false;
-      if (e.code === 'Escape' || e.code === 'KeyP') {
-        this.pauseHandled = false;
-      }
     });
 
     // Clear stuck keys when window loses focus
@@ -67,6 +65,8 @@ export class Controls {
       this.touchData.active = false;
       this.touchSprintActive = false;
       this.touchJumpActive = false;
+      this.pauseTriggered = false;
+      this.gamepadPauseDown = false;
     });
 
     // Mobile Touch Events
@@ -137,6 +137,21 @@ export class Controls {
    * Polls input devices and updates the input state.
    */
   update() {
+    const gamepads = typeof navigator.getGamepads === 'function' ? navigator.getGamepads() : [];
+    let gamepadPauseDown = false;
+    if (gamepads) {
+      for (let i = 0; i < gamepads.length; i++) {
+        const gp = gamepads[i];
+        if (!gp) continue;
+        gamepadPauseDown = Boolean(gp.buttons[9] && gp.buttons[9].pressed);
+        break;
+      }
+    }
+    if (gamepadPauseDown && !this.gamepadPauseDown) {
+      this.pauseTriggered = true;
+    }
+    this.gamepadPauseDown = gamepadPauseDown;
+
     if (!this.enabled) {
       this.input.forward = false;
       this.input.backward = false;
@@ -180,7 +195,6 @@ export class Controls {
     let gSprint = false;
     let gJump = false;
 
-    const gamepads = typeof navigator.getGamepads === 'function' ? navigator.getGamepads() : [];
     if (gamepads) {
       for (let i = 0; i < gamepads.length; i++) {
         const gp = gamepads[i];
@@ -210,11 +224,6 @@ export class Controls {
         if (gp.buttons[5] && gp.buttons[5].pressed) gSprint = true; // Right Bumper
         if (gp.buttons[7] && gp.buttons[7].pressed) gForward = true; // Right Trigger Accelerate
 
-        // Start button for pause (Button 9)
-        if (gp.buttons[9] && gp.buttons[9].pressed) {
-          this.pauseTriggered = true;
-        }
-
         break; // Use the first active gamepad
       }
     }
@@ -240,6 +249,8 @@ export class Controls {
    */
   disable() {
     this.enabled = false;
+    this.keys = {};
+    this.pauseTriggered = false;
     this.input = {
       forward: false,
       backward: false,
@@ -254,20 +265,11 @@ export class Controls {
   }
 
   /**
-   * Checks whether the pause key/button is currently pressed.
-   * @returns {boolean}
-   */
-  isPausePressed() {
-    return Boolean(this.keys['Escape'] || this.keys['KeyP'] || this.pauseTriggered);
-  }
-
-  /**
    * Consumes a single pause event (returns true once per press).
    * @returns {boolean}
    */
   consumePause() {
-    if (this.pauseTriggered && !this.pauseHandled) {
-      this.pauseHandled = true;
+    if (this.pauseTriggered) {
       this.pauseTriggered = false;
       return true;
     }

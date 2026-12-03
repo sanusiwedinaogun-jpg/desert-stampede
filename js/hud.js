@@ -365,6 +365,7 @@ export class HUD {
       lapCurrent: lapCurrent,
       lapTotal: lapTotal,
       lapPrefix: lapTextPre,
+      lapSlash: lapTextSlash,
       timer: timerEl,
       staminaFill: staminaFill,
       minimapCanvas: minimapCanvas,
@@ -379,11 +380,30 @@ export class HUD {
 
   setRaceMode(mode) {
     this.raceMode = mode;
+    if (mode === 'endless') {
+      this.elements.lapPrefix.textContent = 'RUN ';
+      this.elements.lapCurrent.textContent = '';
+      this.elements.lapSlash.textContent = '';
+      this.elements.lapTotal.textContent = 'ENDLESS';
+    } else if (mode === 'linear') {
+      this.elements.lapPrefix.textContent = 'SECTION 1/6 - ';
+      this.elements.lapCurrent.textContent = 'DESERT DASH';
+      this.elements.lapSlash.textContent = '';
+      this.elements.lapTotal.textContent = '';
+    } else {
+      this.elements.lapPrefix.textContent = 'LAP ';
+      this.elements.lapCurrent.textContent = '1';
+      this.elements.lapSlash.textContent = ' / ';
+      this.elements.lapTotal.textContent = '3';
+    }
   }
 
   setCourseSection(section) {
-    if (!section || !this.elements.lapContainer) return;
-    this.elements.lapContainer.textContent = `SECTION ${section.index + 1}/6 - ${section.label.toUpperCase()}`;
+    if (!section || this.raceMode !== 'linear') return;
+    this.elements.lapPrefix.textContent = `SECTION ${section.index + 1}/6 - `;
+    this.elements.lapCurrent.textContent = section.label.toUpperCase();
+    this.elements.lapSlash.textContent = '';
+    this.elements.lapTotal.textContent = '';
   }
 
   cacheTrackPoints() {
@@ -459,10 +479,11 @@ export class HUD {
       this.elements.lapPrefix.textContent = 'RUN ';
       this.elements.lapCurrent.textContent = '';
       this.elements.lapTotal.textContent = 'ENDLESS';
-    } else {
+    } else if (this.raceMode !== 'linear') {
       const currentLap = Math.min(raceData.lap || 1, raceData.totalLaps || 3);
       this.elements.lapPrefix.textContent = 'LAP ';
       this.elements.lapCurrent.textContent = currentLap;
+      this.elements.lapSlash.textContent = ' / ';
       this.elements.lapTotal.textContent = raceData.totalLaps || 3;
     }
 
